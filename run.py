@@ -9,9 +9,9 @@ import sys
 import torch
 
 try:
-    from .correlation import correlation # the custom cost volume layer
+    from .correlation import correlation_native # the native cost volume layer
 except:
-    sys.path.insert(0, './correlation'); import correlation # you should consider upgrading python
+    sys.path.insert(0, './correlation'); import correlation_native # you should consider upgrading python
 # end
 
 ##########################################################
@@ -44,16 +44,18 @@ for strOption, strArg in getopt.getopt(sys.argv[1:], '', [
 backwarp_tenGrid = {}
 
 def backwarp(tenInput, tenFlow):
-    if str(tenFlow.shape) not in backwarp_tenGrid:
+    objKey = (tenFlow.shape[2], tenFlow.shape[3], tenFlow.device, tenFlow.dtype)
+
+    if objKey not in backwarp_tenGrid:
         tenHor = torch.linspace(-1.0, 1.0, tenFlow.shape[3]).view(1, 1, 1, -1).repeat(1, 1, tenFlow.shape[2], 1)
         tenVer = torch.linspace(-1.0, 1.0, tenFlow.shape[2]).view(1, 1, -1, 1).repeat(1, 1, 1, tenFlow.shape[3])
 
-        backwarp_tenGrid[str(tenFlow.shape)] = torch.cat([ tenHor, tenVer ], 1).cuda()
+        backwarp_tenGrid[objKey] = torch.cat([ tenHor, tenVer ], 1).cuda()
     # end
 
     tenFlow = torch.cat([ tenFlow[:, 0:1, :, :] * (2.0 / (tenInput.shape[3] - 1.0)), tenFlow[:, 1:2, :, :] * (2.0 / (tenInput.shape[2] - 1.0)) ], 1)
 
-    return torch.nn.functional.grid_sample(input=tenInput, grid=(backwarp_tenGrid[str(tenFlow.shape)] + tenFlow).permute(0, 2, 3, 1), mode='bilinear', padding_mode='border', align_corners=True)
+    return torch.nn.functional.grid_sample(input=tenInput, grid=(backwarp_tenGrid[objKey] + tenFlow).permute(0, 2, 3, 1), mode='bilinear', padding_mode='border', align_corners=True)
 # end
 
 ##########################################################
@@ -155,7 +157,7 @@ class Network(torch.nn.Module):
                     torch.nn.LeakyReLU(inplace=False, negative_slope=0.1)
                 )
 
-                self.netCorrelation = correlation.ModuleCorrelation()
+                self.netCorrelation = correlation_native.ModuleCorrelation(intRadius=10, intStride=2)
 
                 self.netCombined = torch.nn.Sequential(
                     torch.nn.Conv2d(in_channels=473, out_channels=256, kernel_size=3, stride=1, padding=1),
