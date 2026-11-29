@@ -3,15 +3,16 @@
 import getopt
 import math
 import numpy
+import os
 import PIL
 import PIL.Image
 import sys
 import torch
 
 try:
-    from .correlation import correlation_native # the native cost volume layer
-except:
-    sys.path.insert(0, './correlation'); import correlation_native # you should consider upgrading python
+    from .correlation import correlation_native as correlation # the native cost volume layer
+except ImportError:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'correlation')); import correlation_native as correlation # you should consider upgrading python
 # end
 
 ##########################################################
@@ -157,7 +158,7 @@ class Network(torch.nn.Module):
                     torch.nn.LeakyReLU(inplace=False, negative_slope=0.1)
                 )
 
-                self.netCorrelation = correlation_native.ModuleCorrelation(intRadius=10, intStride=2)
+                self.netCorrelation = correlation.ModuleCorrelation(intRadius=10, intStride=2)
 
                 self.netCombined = torch.nn.Sequential(
                     torch.nn.Conv2d(in_channels=473, out_channels=256, kernel_size=3, stride=1, padding=1),
@@ -286,7 +287,7 @@ class Network(torch.nn.Module):
             Simple()
         ])
 
-        self.load_state_dict({ strKey.replace('module', 'net'): tenWeight for strKey, tenWeight in torch.hub.load_state_dict_from_url(url='http://content.sniklaus.com/github/pytorch-unflow/network-' + args_strModel + '.pytorch', file_name='unflow-' + args_strModel).items() })
+        self.load_state_dict({ strKey.replace('module', 'net'): tenWeight for strKey, tenWeight in torch.hub.load_state_dict_from_url(url='https://content.sniklaus.com/github/pytorch-unflow/network-' + args_strModel + '.pytorch', file_name='unflow-' + args_strModel, weights_only=True).items() })
     # end
 
     def forward(self, tenOne, tenTwo):
@@ -351,8 +352,8 @@ def estimate(tenOne, tenTwo):
 ##########################################################
 
 if __name__ == '__main__':
-    tenOne = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strOne))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
-    tenTwo = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strTwo))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
+    tenOne = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strOne).convert('RGB'))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
+    tenTwo = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strTwo).convert('RGB'))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
 
     tenOutput = estimate(tenOne, tenTwo)
 
